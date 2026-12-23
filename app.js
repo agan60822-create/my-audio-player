@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.3.0';
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
 let tracks = [];           // metadata only, blobs stay in IndexedDB
@@ -10,6 +10,15 @@ let lastSave = 0;
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 let speedIdx = 1;
 let playGen = 0;
+const deletedIds = new Set(); // 已删条目：防在途加载/保存把元数据写回成幽灵条目
+// 循环方式：列表循环（播完按当前排序接下一首，末尾回第一首）/ 单曲循环（播完重播本首）
+const LOOP_KEY = 'ting-yinpin-loop-mode';
+const LOOP_MODES = ['list', 'single'];
+let loopMode = 'list';
+try {
+  const savedLoop = localStorage.getItem(LOOP_KEY);
+  if (LOOP_MODES.includes(savedLoop)) loopMode = savedLoop;
+} catch (e) { /* storage unavailable: keep default list loop */ }
 
 /* ---------- IndexedDB ---------- */
 function openDb() {
@@ -183,6 +192,8 @@ function render() {
       e.stopPropagation();
       if (!confirm('删除「' + t.title + '」？只删这个应用里的副本，手机里的原文件不受影响。')) return;
       try {
+        deletedIds.add(t.id);
+        playGen++; // 取消在途加载，别让已删音频加载完又播出来
         if (t.id === currentId) stopPlayback();
         await txBoth((tracksStore, blobsStore) => { tracksStore.delete(t.id); blobsStore.delete(t.id); });
         await refresh();
@@ -205,31 +216,40 @@ function renderContinue() {
 }
 
 /* ---------- playback ---------- */
-async function playTrack(id) {
+// fromStart=true 只用于播完自动接续：下一首从头听；手动点开仍续听上次位置
+async function playTrack(id, fromStart, shouldContinue) {
   const t = tracks.find((x) => x.id === id);
   if (!t) return;
   if (id === currentId && audio.src) { audio.paused ? audio.play() : audio.pause(); return; }
   const gen = ++playGen;
   const rec = await dbGetBlob(id);
-  if (gen !== playGen) return;
-  if (!rec || !rec.blob) { setStatus('这个音频文件找不到了，可能已被系统清理。删掉它重新导入。'); return; }
+  if (gen !== playGen || deletedIds.has(id)) return 'aborted';
+  // 自动接续传入守卫：取文件期间使用者重播/拖回本首，就以他的选择为准，不抢播
+  if (shouldContinue && !shouldContinue()) return 'aborted';
+  if (!rec || !rec.blob) { setStatus('这个音频文件找不到了，可能已被系统清理。删掉它重新导入。'); return 'missing'; }
   if (currentUrl) URL.revokeObjectURL(currentUrl);
   currentUrl = URL.createObjectURL(rec.blob);
   currentId = id;
   audio.src = currentUrl;
   audio.playbackRate = SPEEDS[speedIdx];
-  const resumeAt = t.position > 5 && (!t.duration || t.position < t.duration - 5) ? t.position : 0;
+  const resumeAt = !fromStart && t.position > 5 && (!t.duration || t.position < t.duration - 5) ? t.position : 0;
   audio.addEventListener('loadedmetadata', function once() {
     audio.removeEventListener('loadedmetadata', once);
-    if (gen === playGen && resumeAt > 0) audio.currentTime = resumeAt;
+    if (gen !== playGen) return;
+    audio.currentTime = resumeAt; // resumeAt=0 即从头播，不靠换 src 时浏览器重置位置
   });
   $('player').classList.remove('hidden');
   $('nowTitle').textContent = t.title;
+  if (fromStart) t.position = 0;
   t.lastPlayedAt = Date.now();
   dbPutTrack(t).catch(() => {});
   try { setupMediaSession(t); } catch (e) { /* lock-screen controls are best-effort */ }
-  try { await audio.play(); } catch (e) { setStatus(e && e.name === 'NotSupportedError' ? '这个音频格式手机播不了。' : '播放被浏览器拦住了，再点一次播放。'); }
+  try { await audio.play(); } catch (e) {
+    if (gen === playGen) $('playBtn').textContent = '▶';
+    setStatus(e && e.name === 'NotSupportedError' ? '这个音频格式手机播不了。' : '播放被浏览器拦住了，再点一次播放。');
+  }
   render(); renderContinue();
+  return 'played';
 }
 function stopPlayback() {
   audio.pause();
@@ -246,7 +266,7 @@ async function savePosition(force) {
   if (!force && now - lastSave < 3000) return;
   lastSave = now;
   const t = tracks.find((x) => x.id === currentId);
-  if (!t) return;
+  if (!t || deletedIds.has(currentId)) return;
   t.position = audio.currentTime || 0;
   if (isFinite(audio.duration) && audio.duration > 0) t.duration = audio.duration;
   try { await dbPutTrack(t); } catch (e) { /* keep playing; next save retries */ }
@@ -284,9 +304,24 @@ $('sortSelect').addEventListener('change', () => {
   sortTracks();
   render();
 });
+function renderLoopMode() {
+  $('loopListBtn').classList.toggle('active', loopMode === 'list');
+  $('loopSingleBtn').classList.toggle('active', loopMode === 'single');
+  $('loopListBtn').setAttribute('aria-pressed', String(loopMode === 'list'));
+  $('loopSingleBtn').setAttribute('aria-pressed', String(loopMode === 'single'));
+}
+function setLoopMode(mode) {
+  if (!LOOP_MODES.includes(mode)) return;
+  loopMode = mode;
+  try { localStorage.setItem(LOOP_KEY, loopMode); } catch (e) { /* keep for this session */ }
+  renderLoopMode();
+}
+$('loopListBtn').addEventListener('click', () => setLoopMode('list'));
+$('loopSingleBtn').addEventListener('click', () => setLoopMode('single'));
+renderLoopMode();
 $('playBtn').addEventListener('click', () => { audio.paused ? audio.play() : audio.pause(); });
 $('backBtn').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
-$('fwdBtn').addEventListener('click', () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); });
+$('fwdBtn').addEventListener('click', () => { audio.currentTime = Math.min(Math.max(0, (audio.duration || 0) - 0.1), audio.currentTime + 15); });
 $('speedBtn').addEventListener('click', () => {
   speedIdx = (speedIdx + 1) % SPEEDS.length;
   audio.playbackRate = SPEEDS[speedIdx];
@@ -297,7 +332,7 @@ $('seek').addEventListener('input', () => {
   if (isFinite(audio.duration)) $('curTime').textContent = fmt($('seek').value / 1000 * audio.duration);
 });
 $('seek').addEventListener('change', () => {
-  if (isFinite(audio.duration)) audio.currentTime = $('seek').value / 1000 * audio.duration;
+  if (isFinite(audio.duration)) audio.currentTime = Math.min($('seek').value / 1000 * audio.duration, Math.max(0, audio.duration - 0.1));
   seeking = false;
   savePosition(true);
 });
@@ -320,8 +355,35 @@ audio.addEventListener('timeupdate', () => {
 audio.addEventListener('loadedmetadata', () => { $('durTime').textContent = fmt(audio.duration); });
 audio.addEventListener('error', () => { if (currentId) setStatus('这个音频播不了，格式不支持或文件已损坏。'); });
 audio.addEventListener('ended', async () => {
-  const t = tracks.find((x) => x.id === currentId);
-  if (t) { t.position = 0; await dbPutTrack(t).catch(() => {}); }
+  const endedId = currentId;
+  const gen = playGen;
+  const t = tracks.find((x) => x.id === endedId);
+  if (t && !deletedIds.has(endedId)) { t.position = 0; await dbPutTrack(t).catch(() => {}); }
+  // 等待期间使用者自己点了别的音频、或重播/拖回本首（audio.ended 变 false），就以他的选择为准，不抢播
+  const stillEnded = () => gen === playGen && currentId === endedId && audio.ended;
+  if (stillEnded() && tracks.length) {
+    if (loopMode === 'single' || tracks.length === 1) {
+      // 单曲循环（或列表里只有一首，绕回自己）：从头重播本首
+      audio.currentTime = 0;
+      if (t) { t.lastPlayedAt = Date.now(); dbPutTrack(t).catch(() => {}); }
+      try { await audio.play(); render(); renderContinue(); return; } catch (e) { /* fall through to reset below */ }
+    } else {
+      // 列表循环：按当前排序的完整列表接下一首（搜索过滤不影响顺序），最后一首绕回第一首
+      const i = tracks.findIndex((x) => x.id === endedId);
+      const next = i >= 0 ? tracks[(i + 1) % tracks.length] : null;
+      if (next && stillEnded()) {
+        const result = await playTrack(next.id, true, () => currentId === endedId && audio.ended);
+        if (result === 'played') return;
+        if (result === 'aborted') { // 使用者已干预：重播/切歌图标由事件维护；拖回/删别的停在本首暂停态则复位图标
+          if (currentId === endedId && audio.paused) $('playBtn').textContent = '▶';
+          render(); return;
+        }
+        // 下一首文件丢失没接上：落到下面复位播放键并刷新，不留假状态
+      }
+    }
+  }
+  // 使用者已干预（切歌/重播/拖回）：不碰播放键图标，图标由 play/pause 事件维护
+  if (currentId !== endedId || !audio.paused) { render(); return; }
   $('playBtn').textContent = '▶';
   await refresh();
 });
@@ -348,7 +410,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return; reloading = true; location.reload();
   });
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 
 $('version').textContent = 'v' + VERSION;
