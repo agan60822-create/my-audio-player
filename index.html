@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2937">
+<title>听音频</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>听音频</h1>
+    <p class="sub">导入的音频只存在这台手机里，不上传</p>
+  </div>
+  <span id="version" class="version">v1.0.0</span>
+</header>
+
+<main>
+  <section id="continueCard" class="continue hidden">
+    <p class="continue-label">继续听</p>
+    <p id="continueTitle" class="continue-title"></p>
+    <p id="continueMeta" class="continue-meta"></p>
+    <button id="continueBtn" class="primary big">▶ 继续播放</button>
+  </section>
+
+  <div class="toolbar">
+    <label class="primary import-btn" for="fileInput">＋ 导入音频</label>
+    <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" multiple hidden>
+    <button id="installBtn" class="ghost hidden">安装到桌面</button>
+  </div>
+  <p id="status" class="status" role="status"></p>
+
+  <input id="search" type="search" placeholder="搜索音频" autocomplete="off">
+
+  <section id="empty" class="empty hidden">
+    <p class="empty-title">还没有音频</p>
+    <p>点上面「＋ 导入音频」，选手机里的音频文件（比如刚下载的英语音频），就能在这里听。文件只存在这台手机里。</p>
+  </section>
+
+  <ul id="list" class="list"></ul>
+</main>
+
+<footer id="player" class="player hidden">
+  <p id="nowTitle" class="now-title"></p>
+  <div class="seek-row">
+    <span id="curTime">0:00</span>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
+    <span id="durTime">0:00</span>
+  </div>
+  <div class="controls">
+    <button id="backBtn" aria-label="后退15秒">⏪ 15秒</button>
+    <button id="playBtn" class="primary play" aria-label="播放或暂停">▶</button>
+    <button id="fwdBtn" aria-label="前进15秒">15秒 ⏩</button>
+    <button id="speedBtn" aria-label="播放速度">1.0×</button>
+  </div>
+</footer>
+
+<audio id="audio" preload="metadata"></audio>
+<script src="app.js"></script>
+</body>
+</html>

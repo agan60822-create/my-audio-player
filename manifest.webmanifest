@@ -1,0 +1,1 @@
+{"background_color":"#f7f7f5","description":"整理和播放导入的音频，文件只存在本机","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any maskable","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"}],"lang":"zh-CN","name":"听音频","scope":"./","short_name":"听音频","start_url":"./","theme_color":"#1f2937"}
