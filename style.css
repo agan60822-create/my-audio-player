@@ -45,3 +45,12 @@ button:active{transform:scale(.98)}
 .loop-btn:first-child{border-radius:12px 0 0 12px}
 .loop-btn:last-child{border-radius:0 12px 12px 0;border-left:none}
 .loop-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+
+.header-right{display:flex;gap:8px;align-items:center}
+.log-btn{padding:2px 10px;border-radius:999px;font-size:13px;min-height:32px}
+.player-status{margin:0 0 4px;color:var(--accent);font-size:13px;min-height:0;overflow-wrap:anywhere}
+.player-status:empty{display:none}
+.log-panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0}
+.log-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.log-hint{color:var(--muted);font-size:13px;margin:8px 0}
+.log-text{white-space:pre-wrap;word-break:break-all;font-size:12px;max-height:320px;overflow:auto;margin:0}
