@@ -16,7 +16,7 @@
     <h1>听音频</h1>
     <p class="sub">导入的音频只存在这台手机里，不上传</p>
   </div>
-  <span id="version" class="version">v1.0.0</span>
+  <span id="version" class="version">v1.1.0</span>
 </header>
 
 <main>
@@ -34,7 +34,15 @@
   </div>
   <p id="status" class="status" role="status"></p>
 
-  <input id="search" type="search" placeholder="搜索音频" autocomplete="off">
+  <div class="search-row">
+    <input id="search" type="search" placeholder="搜索音频" autocomplete="off">
+    <select id="sortSelect" class="sort-select" aria-label="排序方式">
+      <option value="numAsc">编号↑</option>
+      <option value="numDesc">编号↓</option>
+      <option value="recent">最近导入</option>
+      <option value="name">名称</option>
+    </select>
+  </div>
 
   <section id="empty" class="empty hidden">
     <p class="empty-title">还没有音频</p>

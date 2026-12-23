@@ -20,7 +20,9 @@ button:active{transform:scale(.98)}
 .import-btn{display:inline-block;padding:12px 20px;border-radius:12px;cursor:pointer;font-size:16px}
 .ghost{color:var(--muted)}
 .status{overflow-wrap:anywhere;min-height:20px;color:var(--muted);font-size:14px;margin:8px 0}
-#search{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-size:16px}
+.search-row{display:flex;gap:10px;align-items:stretch}
+#search{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-size:16px}
+.sort-select{flex:none;padding:12px 10px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font-size:15px;min-height:48px}
 .empty{text-align:center;color:var(--muted);padding:40px 16px;line-height:1.7}
 .empty-title{font-size:18px;color:var(--text);font-weight:600}
 .list{list-style:none;margin:12px 0;padding:0}

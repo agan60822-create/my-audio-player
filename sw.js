@@ -1,6 +1,6 @@
 'use strict';
 // 发版清单：改版本号时同步 app.js VERSION、index.html 版本行、这里的 CACHE 名、README 标题。
-const CACHE = 'ting-yinpin-v1.0.0';
+const CACHE = 'ting-yinpin-v1.1.0';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png',

@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
 let tracks = [];           // metadata only, blobs stay in IndexedDB
@@ -115,9 +115,49 @@ async function importFiles(files) {
 }
 
 /* ---------- list ---------- */
+const SORT_KEY = 'ting-yinpin-sort';
+const SORT_MODES = ['numAsc', 'numDesc', 'recent', 'name'];
+let sortMode = 'numAsc';
+try {
+  const saved = localStorage.getItem(SORT_KEY);
+  if (SORT_MODES.includes(saved)) sortMode = saved;
+} catch (e) { /* storage unavailable: keep default */ }
+// 标题开头的编号，如「001 《见证逆潮》」「第12集」「【第3集】」「（03）…」
+// 返回分段数组，1.10 排在 1.2 后面（章节式编号）
+function leadingNumber(title) {
+  const s = String(title || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  const m = s.match(/^\s*[（(【\[]?\s*(?:第\s*)?(\d+(?:\.\d+)*)/);
+  return m ? m[1].split('.').map(Number) : null;
+}
+function compareNumberKey(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] || 0) - (b[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+function compareName(a, b) {
+  return String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hans-CN', { numeric: true });
+}
+function sortTracks() {
+  if (sortMode === 'recent') {
+    tracks.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0) || compareName(a, b));
+  } else if (sortMode === 'name') {
+    tracks.sort(compareName);
+  } else {
+    const dir = sortMode === 'numDesc' ? -1 : 1;
+    tracks.sort((a, b) => {
+      const na = leadingNumber(a.title), nb = leadingNumber(b.title);
+      if (na != null && nb != null) { const d = compareNumberKey(na, nb); if (d) return d * dir; }
+      if (na != null && nb == null) return -1; // 有编号的排前面
+      if (na == null && nb != null) return 1;
+      return compareName(a, b);
+    });
+  }
+}
 async function refresh() {
   tracks = (await dbAll()) || [];
-  tracks.sort((a, b) => (b.lastPlayedAt || b.addedAt) - (a.lastPlayedAt || a.addedAt));
+  sortTracks();
   render();
   renderContinue();
 }
@@ -236,6 +276,14 @@ function stepTrack(dir) {
 /* ---------- events ---------- */
 $('fileInput').addEventListener('change', (e) => { importFiles(e.target.files); e.target.value = ''; });
 $('search').addEventListener('input', render);
+$('sortSelect').value = sortMode;
+$('sortSelect').addEventListener('change', () => {
+  if (!SORT_MODES.includes($('sortSelect').value)) return;
+  sortMode = $('sortSelect').value;
+  try { localStorage.setItem(SORT_KEY, sortMode); } catch (e) { /* keep for this session */ }
+  sortTracks();
+  render();
+});
 $('playBtn').addEventListener('click', () => { audio.paused ? audio.play() : audio.pause(); });
 $('backBtn').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
 $('fwdBtn').addEventListener('click', () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); });
